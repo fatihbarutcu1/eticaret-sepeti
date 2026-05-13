@@ -1,107 +1,87 @@
 """
-E-Ticaret Sepeti - Başlangıç Kodu (Faz 0)
-==========================================
-DİKKAT: Bu kod kasıtlı olarak kötü tasarlanmıştır.
-Tasarım örüntülerinin çözeceği sorunları içerir.
-Sonraki fazlarda refactor edilecektir.
+E-Ticaret Sepeti — Faz 1 (Factory Method uygulanmış hâli)
+==========================================================
+Değişen: İndirim hesaplama mantığı sepetten çıkarıldı.
+Sepet artık `Discount` soyut tipiyle çalışıyor, somut tipleri bilmiyor.
+İf-else zinciri silindi; yerini polimorfizm aldı.
+
+Hâlâ sorunlu olan (sonraki fazlarda çözülecek):
+- Bildirim ve stok mantığı hâlâ sepete gömülü (Faz 3 → Observer)
+- Vergi ve kargo kuralları hâlâ sabit (Faz 2 → Decorator/Facade)
+- Birden fazla indirim aynı anda uygulanamıyor (Faz 2 → Decorator)
 """
+
+from discounts import Discount, DiscountFactory
 
 
 class ShoppingCart:
     """
-    Tanrı sınıfı (God Class):
-    Sepet işlemleri, indirim hesaplama, vergi, kargo, bildirim — hepsi burada.
+    İnce sepet: sadece ürün yönetimi + total hesabı koordinasyonu.
+    İndirim mantığını bilmez, soyut Discount'a güvenir (DIP).
     """
 
-    def __init__(self, customer_email):
-        self.items = []           # her item: {"name": str, "price": float, "quantity": int}
+    def __init__(self, customer_email: str):
+        self.items = []
         self.customer_email = customer_email
-        self.discount_type = None
-        self.discount_value = 0
-        self.coupon_code = None
+        self.discount: Discount | None = None  # Eskiden 3 ayrı string/değer alanı vardı
 
     # ---------- Ürün İşlemleri ----------
-    def add_item(self, name, price, quantity=1):
+    def add_item(self, name: str, price: float, quantity: int = 1) -> None:
         self.items.append({"name": name, "price": price, "quantity": quantity})
         print(f"[LOG] {name} sepete eklendi.")
 
-    def remove_item(self, name):
+    def remove_item(self, name: str) -> None:
         self.items = [item for item in self.items if item["name"] != name]
         print(f"[LOG] {name} sepetten çıkarıldı.")
 
-    # ---------- İndirim İşlemleri (KÖTÜ: if-else zinciri) ----------
-    def set_discount(self, discount_type, value=0, coupon_code=None):
+    # ---------- İndirim ----------
+    def set_discount(self, discount: Discount) -> None:
         """
-        İndirim tipi string olarak tutuluyor.
-        Yeni indirim eklemek için aşağıdaki if-else'i ve calculate_total'ı değiştirmek gerekiyor.
+        Sepete bir indirim ata.
+        Sepet, indirim tipini değil, Discount sözleşmesini bilir.
         """
-        self.discount_type = discount_type
-        self.discount_value = value
-        self.coupon_code = coupon_code
+        self.discount = discount
+        print(f"[İNDİRİM] Uygulandı: {discount.describe()}")
 
-    def calculate_total(self):
-        # Ara toplam
+    # ---------- Total Hesabı ----------
+    def calculate_total(self) -> float:
         subtotal = sum(item["price"] * item["quantity"] for item in self.items)
 
-        # ---- İNDİRİM HESAPLAMA (KÖTÜ: if-else zinciri) ----
-        discount_amount = 0
-        if self.discount_type == "percentage":
-            discount_amount = subtotal * (self.discount_value / 100)
-        elif self.discount_type == "fixed":
-            discount_amount = self.discount_value
-        elif self.discount_type == "coupon":
-            # Kupon kodları da kodun içine gömülmüş
-            if self.coupon_code == "WELCOME10":
-                discount_amount = subtotal * 0.10
-            elif self.coupon_code == "BLACKFRIDAY":
-                discount_amount = subtotal * 0.25
-            elif self.coupon_code == "FREESHIP":
-                discount_amount = 0  # kargo indirimi aşağıda
-            else:
-                discount_amount = 0
-        elif self.discount_type == "bogo":  # Buy One Get One
-            # En ucuz ürün bedava
-            if self.items:
-                cheapest = min(item["price"] for item in self.items)
-                discount_amount = cheapest
-        # Yeni indirim tipi ekleyince buraya yine elif eklemek lazım (OCP ihlali)
+        # İF-ELSE ZİNCİRİ SİLİNDİ. Polimorfizm devrede:
+        discount_amount = 0.0
+        if self.discount is not None:
+            discount_amount = self.discount.apply(subtotal, self.items)
 
         after_discount = subtotal - discount_amount
 
-        # ---- VERGİ (hard-coded) ----
-        tax = after_discount * 0.18  # KDV %18 koda gömülü
-
-        # ---- KARGO (hard-coded mantık) ----
-        shipping = 0
-        if after_discount < 500:
-            shipping = 49.90
-        if self.coupon_code == "FREESHIP":
-            shipping = 0
+        # Vergi ve kargo hâlâ sabit — Faz 2'de Decorator/Facade ile çözülecek.
+        tax = after_discount * 0.18
+        shipping = 0.0 if after_discount >= 500 else 49.90
+        # FREESHIP özel durumu için geçici kontrol — Faz 2'de tamamen kalkacak
+        from discounts.coupon import CouponDiscount
+        if isinstance(self.discount, CouponDiscount) and self.discount.code == "FREESHIP":
+            shipping = 0.0
 
         total = after_discount + tax + shipping
         return round(total, 2)
 
-    # ---------- Bildirim (KÖTÜ: sıkı bağlılık) ----------
-    def checkout(self):
+    # ---------- Checkout ----------
+    # Bildirim ve stok hâlâ buraya bağlı — Faz 3'te Observer ile ayrılacak.
+    def checkout(self) -> float:
         total = self.calculate_total()
         print(f"[ÖDEME] Toplam tutar: {total} TL")
-
-        # E-mail gönderici doğrudan burada çağrılıyor
-        # Cart sınıfı, e-mail servisinin var olduğunu bilmek zorunda kalıyor
         self._send_email_notification(total)
         self._send_sms_notification(total)
         self._update_inventory()
         return total
 
-    def _send_email_notification(self, total):
-        # Gerçek bir SMTP yerine yazdırma
+    def _send_email_notification(self, total: float) -> None:
         print(f"[E-MAIL → {self.customer_email}] Siparişiniz alındı. Tutar: {total} TL")
 
-    def _send_sms_notification(self, total):
+    def _send_sms_notification(self, total: float) -> None:
         print(f"[SMS] Sipariş onayı SMS'i gönderildi. Tutar: {total} TL")
 
-    def _update_inventory(self):
-        # Stok güncelleme mantığı da burada
+    def _update_inventory(self) -> None:
         for item in self.items:
             print(f"[STOK] {item['name']} stoğu {item['quantity']} azaltıldı.")
 
@@ -112,7 +92,9 @@ if __name__ == "__main__":
     cart.add_item("Kitap", 120.0, quantity=2)
     cart.add_item("Kalem", 15.0, quantity=5)
 
-    # İndirim uygulamak için string tabanlı bir API — esnek değil
-    cart.set_discount(discount_type="coupon", coupon_code="WELCOME10")
+    # ESKİ: cart.set_discount(discount_type="coupon", coupon_code="WELCOME10")
+    # YENİ: indirim, fabrika tarafından üretilen bir nesne
+    discount = DiscountFactory.create("coupon", code="WELCOME10")
+    cart.set_discount(discount)
 
     cart.checkout()
