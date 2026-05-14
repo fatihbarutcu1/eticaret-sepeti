@@ -11,7 +11,7 @@
 Bu repository, **Yazılım Tasarım Örüntüleri** dersinin bireysel ödevi için hazırlanmıştır. Proje, üç faz boyunca evrim geçirir:
 
 - **Faz 0** — Kasıtlı olarak kötü tasarlanmış başlangıç kodu + sorun analizi
-- **Faz 1** — Creational örüntüler (Factory Method)
+- **Faz 1** — Creational örüntüler (Factory Method) ✅
 - **Faz 2** — Structural örüntüler (Decorator + Facade)
 - **Faz 3** — Behavioral örüntüler (Strategy + Observer)
 
@@ -23,26 +23,32 @@ Bu repository, **Yazılım Tasarım Örüntüleri** dersinin bireysel ödevi iç
 ## 🚀 Çalıştırma
 
 ```bash
-python3 src/cart.py
+python src/cart.py
 ```
-
-> **Not:** Faz 0'da kod tek dosyadan ibarettir; sonraki fazlarda modüler hale gelir.
 
 ---
 
-## 📂 Repository Yapısı (Hedef)
+## 📂 Repository Yapısı
 
 ```
 .
-├── README.md          ← Bu dosya
-├── PROBLEMS.md        ← Başlangıç kodunun tasarım sorunları (Faz 0)
-├── PATTERNS.md        ← Uygulanan örüntülerin detaylı belgelenmesi
-├── src/               ← Kaynak kod
-├── tests/             ← Birim testleri
+├── README.md                  ← Bu dosya
+├── PROBLEMS.md                ← Başlangıç kodunun tasarım sorunları (Faz 0)
+├── PATTERNS.md                ← Uygulanan örüntülerin detaylı belgelenmesi
+├── src/
+│   ├── cart.py                ← ShoppingCart
+│   └── discounts/             ← Faz 1: Discount hiyerarşisi + Factory
+│       ├── base.py
+│       ├── percentage.py
+│       ├── fixed.py
+│       ├── coupon.py
+│       ├── bogo.py
+│       └── factory.py
 ├── docs/
-│   ├── diagrams/      ← UML diyagramları (her faz için önce/sonra)
-│   └── ai-log/        ← AI etkileşim kayıtları (phase1.md, phase2.md, phase3.md)
-└── .github/workflows/ ← CI pipeline (Faz 3'te eklenir)
+│   ├── diagrams/              ← UML diyagramları (her faz için önce/sonra)
+│   └── ai-log/                ← AI etkileşim kayıtları
+│       └── phase1.md
+└── .github/workflows/         ← CI pipeline (Faz 3'te eklenir)
 ```
 
 ---
@@ -50,6 +56,16 @@ python3 src/cart.py
 ## 📅 Faz İlerlemesi
 
 - [x] **Faz 0** — Başlangıç kodu + PROBLEMS.md
-- [ ] **Faz 1** — Creational
+- [x] **Faz 1** — Creational (Factory Method) — Closes #1
 - [ ] **Faz 2** — Structural
 - [ ] **Faz 3** — Behavioral + CI
+
+---
+
+## 🧩 Uygulanan Örüntüler (Şu Ana Kadar)
+
+| Faz | Örüntü | Kategori | Dosya |
+|-----|--------|----------|-------|
+| 1 | Factory Method (Simple Factory varyantı) | Creational | `src/discounts/factory.py` |
+
+Detaylı açıklamalar için: [`PATTERNS.md`](./PATTERNS.md)
